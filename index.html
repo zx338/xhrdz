@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>微乐控制台</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+body {
+  background: #121a2b;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+/* 卡片通用样式 */
+.card {
+  width: 100%;
+  max-width: 400px;
+  background: rgba(30, 41, 64, 0.75);
+  backdrop-filter: blur(8px);
+  border-radius: 40px;
+  padding: 40px 28px;
+  box-shadow: 0 20px 35px -12px rgba(0,0,0,0.5);
+  border: 1px solid rgba(56, 200, 255, 0.2);
+  transition: all 0.2s;
+}
+
+/* 登录界面 */
+.login {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.login h2 {
+  font-size: 28px;
+  color: #38c8ff;
+  margin-bottom: 32px;
+  font-weight: 600;
+}
+
+.km-input {
+  width: 100%;
+  height: 52px;
+  border-radius: 40px;
+  border: none;
+  background: #1e2a3a;
+  color: white;
+  text-align: center;
+  font-size: 16px;
+  margin-bottom: 24px;
+  outline: none;
+  transition: 0.2s;
+}
+.km-input:focus {
+  box-shadow: 0 0 0 2px #38c8ff;
+}
+
+.login-btn {
+  width: 100%;
+  height: 52px;
+  background: #38c8ff;
+  border: none;
+  border-radius: 40px;
+  font-size: 18px;
+  font-weight: bold;
+  color: #000;
+  cursor: pointer;
+  transition: 0.1s;
+}
+.login-btn:active {
+  transform: scale(0.97);
+}
+
+/* 功能主界面 */
+.main {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 24px 40px;
+}
+
+.main h2 {
+  font-size: 28px;
+  color: #38c8ff;
+  text-align: center;
+  margin-bottom: 32px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+/* 功能条目 */
+.item {
+  width: 100%;
+  background: #1e2940;
+  padding: 16px 20px;
+  border-radius: 60px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 16px 0;
+}
+
+.item span {
+  font-size: 17px;
+  font-weight: 500;
+  color: #eef4ff;
+}
+
+/* 自定义开关 */
+.switch {
+  position: relative;
+  width: 52px;
+  height: 28px;
+  appearance: none;
+  background: #4b5568;
+  border-radius: 30px;
+  cursor: pointer;
+  transition: 0.2s;
+  outline: none;
+}
+.switch:checked {
+  background: #38c8ff;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  background: white;
+  border-radius: 50%;
+  top: 2px;
+  left: 4px;
+  transition: 0.2s;
+}
+.switch:checked::before {
+  left: 24px;
+}
+
+/* 轻提示样式 */
+.toast {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(12px);
+  color: #38c8ff;
+  padding: 10px 20px;
+  border-radius: 50px;
+  font-size: 14px;
+  font-weight: 500;
+  z-index: 999;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+  border: 1px solid #38c8ff60;
+}
+</style>
+</head>
+<body>
+
+<!-- 卡密验证界面 -->
+<div class="card login" id="loginPanel">
+  <h2>🔐 验证</h2>
+  <input type="text" class="km-input" id="cardKey" placeholder="卡密" autocomplete="off">
+  <button class="login-btn" id="authBtn">确认</button>
+</div>
+
+<!-- 功能界面（初始隐藏） -->
+<div class="card main" id="mainPanel">
+  <h2>⚙️ 功能控制台</h2>
+  <div class="item">
+    <span>🃏 换牌功能</span>
+    <input type="checkbox" class="switch" id="swapToggle">
+  </div>
+  <div class="item">
+    <span>👁️ 透视显示</span>
+    <input type="checkbox" class="switch" id="seeToggle">
+  </div>
+  <div class="item">
+    <span>🛡️ 防封检测</span>
+    <input type="checkbox" class="switch" id="antiToggle">
+  </div>
+</div>
+
+<script>
+// ---------- 卡密验证（预设固定卡密）----------
+const VALID_CARD = "A109890098";   // 可自行修改
+
+function showMessage(text) {
+  let existing = document.querySelector('.toast');
+  if(existing) existing.remove();
+  let toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.innerText = text;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    setTimeout(() => toast.remove(), 200);
+  }, 1500);
+}
+
+// 验证函数
+function verifyAndUnlock() {
+  let input = document.getElementById('cardKey').value.trim();
+  if (input === VALID_CARD) {
+    // 切换界面
+    document.getElementById('loginPanel').style.display = 'none';
+    document.getElementById('mainPanel').style.display = 'flex';
+    showMessage("验证成功");
+  } else {
+    showMessage("卡密错误");
+  }
+}
+
+// 绑定验证按钮和回车
+document.getElementById('authBtn').addEventListener('click', verifyAndUnlock);
+document.getElementById('cardKey').addEventListener('keypress', function(e) {
+  if (e.key === 'Enter') verifyAndUnlock();
+});
+
+// ---------- 开关反馈（轻提示）----------
+function bindFeedback(checkbox, name) {
+  checkbox.addEventListener('change', function() {
+    const status = this.checked ? '开启' : '关闭';
+    showMessage(`${name} ${status}`);
+  });
+}
+
+const swap = document.getElementById('swapToggle');
+const see = document.getElementById('seeToggle');
+const anti = document.getElementById('antiToggle');
+
+bindFeedback(swap, '换牌功能');
+bindFeedback(see, '透视显示');
+bindFeedback(anti, '防封检测');
+
+// 控制台静默输出
+console.log("微乐 · 卡密验证已启用，开关仅为UI演示");
+</script>
+</body>
+</html>
